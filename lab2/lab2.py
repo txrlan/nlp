@@ -18,18 +18,17 @@ def nearest_nouns(model, positive, negative, count=10):
         topn = min(2 * topn, len(model))
 
 def main():
-    print("Загрузка предобученных векторов Word2Vec…", flush=True)
     model = gensim.models.KeyedVectors.load_word2vec_format(MODEL_PATH, binary=False)
     nearest = nearest_nouns(model, POSITIVE, NEGATIVE)
 
     expression = " + ".join(word.removesuffix("_NOUN") for word in POSITIVE)
     for word in NEGATIVE:
         expression += f" − {word.removesuffix('_NOUN')}"
-    print(f"\nВыражение: {expression}")
+    print(f"Выражение: {expression}")
     print("Десять ближайших существительных по косинусному сходству:")
     for rank, (word, similarity) in enumerate(nearest, start=1):
         lemma = word.removesuffix("_NOUN")
-        marker = "  <- целевое слово" if word in TARGETS else ""
+        marker = "  целевое слово" if word in TARGETS else ""
         print(f"{rank:2d}. {lemma:18s} {similarity:.6f}{marker}")
 
 if __name__ == "__main__":
