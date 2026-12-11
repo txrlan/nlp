@@ -1,8 +1,10 @@
 import argparse
+import logging
 import re
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers.utils import logging as transformers_logging
 
 MODEL_NAME = "ai-forever/rugpt3small_based_on_gpt2"
 PROMPT = (
@@ -54,6 +56,14 @@ def main():
         parser.error("Промпт содержит словоформу одного из заданных слов.")
 
     torch.set_num_threads(3)
+    transformers_logging.set_verbosity_error()
+    transformers_logging.disable_progress_bar()
+    logging.getLogger("huggingface_hub.utils._http").addFilter(
+        lambda record: not (
+            record.levelno == logging.WARNING
+            and "You are sending unauthenticated requests to the HF Hub" in record.getMessage()
+        )
+    )
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
     model = AutoModelForCausalLM.from_pretrained(MODEL_NAME).eval()
     continuations = generate(model, tokenizer, prompt)

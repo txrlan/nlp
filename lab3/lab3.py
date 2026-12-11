@@ -1,9 +1,10 @@
 import argparse
+import logging
 import re
 
 import torch
 from transformers import BertForMaskedLM, BertTokenizer
-
+from transformers.utils import logging as transformers_logging
 
 MODEL_NAME = "DeepPavlov/rubert-base-cased-conversational"
 SENTENCE = "Мы [MASK] понимаем друг друга."
@@ -38,6 +39,14 @@ def main():
     if args.sentence.count("[MASK]") != 1:
         parser.error("В предложении должна быть ровно одна маска [MASK].")
 
+    transformers_logging.set_verbosity_error()
+    transformers_logging.disable_progress_bar()
+    logging.getLogger("huggingface_hub.utils._http").addFilter(
+        lambda record: not (
+            record.levelno == logging.WARNING
+            and "You are sending unauthenticated requests to the HF Hub" in record.getMessage()
+        )
+    )
     tokenizer = BertTokenizer.from_pretrained(MODEL_NAME)
     model = BertForMaskedLM.from_pretrained(MODEL_NAME).eval()
     predictions = predict_words(args.sentence, tokenizer, model)

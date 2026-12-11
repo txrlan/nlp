@@ -242,28 +242,6 @@ def show_tokenization_example(tokenizer, vocab, word):
         pieces = " + ".join(vocab.payloads[tid].decode("utf-8") for tid in alternative)
         print(f"Другой вариант: {alternative} = {pieces}")
 
-def keep_loading_log(record):
-    if record.levelno != logging.WARNING:
-        return True
-    message = record.getMessage()
-    if record.name == "huggingface_hub.utils._http":
-        return "You are sending unauthenticated requests to the HF Hub." not in message
-
-    plain = re.sub(r"\x1b\[[0-9;]*m", "", message)
-    if not plain.startswith("GPT2LMHeadModel LOAD REPORT"):
-        return True
-    lines = plain.partition("\n\nNotes:")[0].splitlines()[1:]
-    entries = []
-    for line in lines:
-        key, separator, rest = line.partition("|")
-        if separator and key.strip() != "Key":
-            entries.append((key.strip(), rest.partition("|")[0].strip()))
-    return not entries or any(
-        status != "UNEXPECTED"
-        or not re.fullmatch(r"transformer\.h\.(?:\d+|\{[\d., ]+\})\.attn\.masked_bias", key)
-        for key, status in entries
-    )
-
 @torch.inference_mode()
 def generate(model, tokenizer, inputs, processors, temperature):
     torch.manual_seed(SEED)
@@ -291,9 +269,14 @@ def main():
     if not 0 < args.temperature < float("inf"):
         parser.error("--temperature должна быть конечным положительным числом")
 
+    transformers_logging.set_verbosity_error()
     transformers_logging.disable_progress_bar()
-    for logger_name in ("huggingface_hub.utils._http", "transformers.modeling_utils"):
-        logging.getLogger(logger_name).addFilter(keep_loading_log)
+    logging.getLogger("huggingface_hub.utils._http").addFilter(
+        lambda record: not (
+            record.levelno == logging.WARNING
+            and "You are sending unauthenticated requests to the HF Hub" in record.getMessage()
+        )
+    )
 
     tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=False)
     vocab = ByteVocabulary(tokenizer)
